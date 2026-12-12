@@ -1,23 +1,50 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'; // Use Routes instead of Switch
-import 'bootstrap/dist/css/bootstrap.min.css';
+import { Suspense, lazy } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { defaultClient } from './api/defaultClient';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Header } from './components/Header';
+import { Skeleton } from './components/States';
+import { ClientContext } from './context/contexts';
+import { SettingsProvider } from './context/SettingsProvider';
+import HomePage from './pages/HomePage';
+import NotFoundPage from './pages/NotFoundPage';
 
-// Lazy loading components
-const CryptoHomePage = lazy(() => import('./Components/Homepage/CryptoHomePage'));
-const CoinDetailsPage = lazy(() => import('./Components/CoinDetailsPage/CoinDetailsPage'));
+// The landing page ships in the main bundle; the others load on demand.
+const CoinPage = lazy(() => import('./pages/CoinPage'));
+const PortfolioPage = lazy(() => import('./pages/PortfolioPage'));
 
-const App = () => {
+function Pages() {
+  const { pathname } = useLocation();
   return (
-    <Router>
-      <Suspense fallback={<div>Loading...</div>}>
-        <Routes>
-          {/* Define routes using "element" */}
-          <Route path="/" element={<CryptoHomePage />} />
-          <Route path="/coin/:coinId" element={<CoinDetailsPage />} />
-        </Routes>
-      </Suspense>
-    </Router>
+    <main>
+      <ErrorBoundary key={pathname}>
+        <Suspense fallback={<Skeleton label="Loading page" />}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/coin/:coinId" element={<CoinPage />} />
+            <Route path="/portfolio" element={<PortfolioPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
+    </main>
   );
-};
+}
 
-export default App;
+export default function App({ client = defaultClient }) {
+  return (
+    <ClientContext.Provider value={client}>
+      <SettingsProvider>
+        <BrowserRouter>
+          <Header />
+          <Pages />
+          <footer className="footer muted">
+            Data provided by{' '}
+            <a href="https://www.coingecko.com" target="_blank" rel="noreferrer noopener">CoinGecko</a>. Not
+            financial advice.
+          </footer>
+        </BrowserRouter>
+      </SettingsProvider>
+    </ClientContext.Provider>
+  );
+}
