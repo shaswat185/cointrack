@@ -143,35 +143,42 @@ function Coin({ coinId }) {
       </p>
       {detail && <StaleNotice error={coin.error} />}
 
-      <Chart coinId={coinId} name={name} snapshot={snapshot} />
+      {/* One column on phones and tablets; tools move beside the chart on wide screens. */}
+      <div className="coin-layout">
+        <div className="coin-main">
+          <Chart coinId={coinId} name={name} snapshot={snapshot} />
 
-      <dl className="stats coin-stats">
-        {stats.map(([term, value]) => (
-          <div key={term}>
-            <dt>{term}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+          <dl className="stats coin-stats">
+            {stats.map(([term, value]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
 
-      <VaadaPanel coinId={coinId} coinName={name} price={price} />
-      <Converter price={price} symbol={symbol} currency={currency} />
-      {/* Remount on currency change so the suggested buy price matches it. */}
-      <HoldingForm key={currency} coinId={coinId} defaultPrice={price} />
+        <div className="coin-side">
+          <VaadaPanel coinId={coinId} coinName={name} price={price} />
+          <Converter price={price} symbol={symbol} currency={currency} />
+          {/* Remount on currency change so the suggested buy price matches it. */}
+          <HoldingForm key={currency} coinId={coinId} defaultPrice={price} />
+        </div>
 
-      <section className="card">
-        <h2>About {name}</h2>
-        {detail ? (
-          <Description html={detail.description?.en} />
-        ) : coin.error ? (
-          <p className="muted" role="status">
-            The free API is busy. More details will load automatically.{' '}
-            <button type="button" className="link-button" onClick={coin.refresh}>Try now</button>
-          </p>
-        ) : (
-          <Skeleton rows={2} label="Loading details" />
-        )}
-      </section>
+        <section className="card coin-about">
+          <h2>About {name}</h2>
+          {detail ? (
+            <Description html={detail.description?.en} />
+          ) : coin.error ? (
+            <p className="muted" role="status">
+              The free API is busy. More details will load automatically.{' '}
+              <button type="button" className="link-button" onClick={coin.refresh}>Try now</button>
+            </p>
+          ) : (
+            <Skeleton rows={2} label="Loading details" />
+          )}
+        </section>
+      </div>
     </article>
   );
 }

@@ -14,3 +14,8 @@ export function safeUrl(value) {
     return null;
   }
 }
+
+/** List rows show 28px icons, so fetch CoinGecko's small variant rather than the 250px one. */
+export function thumbnail(url) {
+  return url?.replace(/^(https:\/\/(?:coin-images|assets)\.coingecko\.com\/coins\/images\/\d+)\/large\//, '$1/small/');
+}

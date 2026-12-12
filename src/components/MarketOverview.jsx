@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { globalQuery, trendingQuery } from '../api/queries';
 import { useSettings } from '../context/contexts';
@@ -5,7 +6,7 @@ import { useResource } from '../hooks/useResource';
 import { formatCompact } from '../lib/format';
 
 /** Secondary content: it stays hidden rather than showing errors if it cannot load. */
-export function MarketOverview() {
+export const MarketOverview = memo(function MarketOverview() {
   const { currency } = useSettings();
   const global = useResource(globalQuery()).data?.data;
   const trending = useResource(trendingQuery()).data?.coins;
@@ -37,4 +38,4 @@ export function MarketOverview() {
       </p>
     </section>
   );
-}
+});

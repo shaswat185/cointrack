@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeUrl, stripHtml } from './text';
+import { safeUrl, stripHtml, thumbnail } from './text';
 
 describe('stripHtml', () => {
   it('returns readable text without tags', () => {
@@ -19,5 +19,16 @@ describe('safeUrl', () => {
     expect(safeUrl('javascript:alert(1)')).toBeNull();
     expect(safeUrl('')).toBeNull();
     expect(safeUrl('not a url')).toBeNull();
+  });
+});
+
+describe('thumbnail', () => {
+  it('asks CoinGecko for the small image instead of the large one', () => {
+    expect(thumbnail('https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png?1'))
+      .toBe('https://coin-images.coingecko.com/coins/images/1/small/bitcoin.png?1');
+  });
+  it('leaves other addresses and empty values alone', () => {
+    expect(thumbnail('https://img.test/large.png')).toBe('https://img.test/large.png');
+    expect(thumbnail(undefined)).toBeUndefined();
   });
 });

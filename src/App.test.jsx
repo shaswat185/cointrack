@@ -217,6 +217,28 @@ describe('portfolio page', () => {
   });
 });
 
+describe('responsive data', () => {
+  it('labels every holding value so rows can stack as cards', async () => {
+    localStorage.setItem('cointrack:holdings', JSON.stringify([
+      { id: 'h', coinId: 'bitcoin', quantity: 125000, buyPrice: 1, currency: 'inr' },
+    ]));
+    open('/portfolio');
+    const row = (await screen.findByRole('cell', { name: /bitcoin/i })).closest('tr');
+    const labels = [...row.querySelectorAll('td[data-label]')].map((td) => td.dataset.label);
+    expect(labels).toEqual(['Quantity', 'Price', 'Value', 'Profit / loss']);
+    expect(row).toHaveTextContent('1,25,000');
+  });
+
+  it('clears the search box when navigating back to all markets', async () => {
+    const { user } = open();
+    await table();
+    await user.type(screen.getByRole('searchbox'), 'eth');
+    await waitFor(() => expect(window.location.search).toBe('?q=eth'));
+    await user.click(screen.getByRole('link', { name: 'Markets' }));
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
+  });
+});
+
 describe('unknown routes', () => {
   it('shows a not found page', async () => {
     open('/nowhere');

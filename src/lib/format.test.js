@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCompact, formatMoney, formatNumber, formatPercent } from './format';
+import { formatCompact, formatMoney, formatNumber, formatPercent, formatQuantity } from './format';
 
 describe('formatMoney', () => {
   it('formats rupees with Indian grouping', () => {
@@ -32,6 +32,17 @@ describe('other formatters', () => {
   });
   it('formats plain numbers', () => {
     expect(formatNumber(21000000, 'usd')).toBe('21,000,000');
+    // Trillions would break across lines on a phone.
+    expect(formatNumber(589e12, 'usd')).toBe('589T');
     expect(formatNumber(null, 'usd')).toBe('—');
+  });
+});
+
+describe('formatQuantity', () => {
+  it('groups large holdings and keeps small fractions', () => {
+    expect(formatQuantity(125000000000, 'usd')).toBe('125,000,000,000');
+    expect(formatQuantity(0.00000001, 'usd')).toBe('0.00000001');
+    expect(formatQuantity(1.5, 'inr')).toBe('1.5');
+    expect(formatQuantity(undefined, 'inr')).toBe('—');
   });
 });

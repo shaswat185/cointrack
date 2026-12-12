@@ -47,10 +47,19 @@ export default function HomePage() {
       return next;
     }, options);
 
-  // Keep the URL shareable, and restore the search when the user navigates back.
+  // Keep the URL shareable, and follow it when navigation (not typing) changes it.
+  const urlQuery = params.get('q') ?? '';
+  const written = useRef(urlQuery);
   useEffect(() => {
-    if (debounced !== (params.get('q') ?? '')) update({ q: debounced }, { replace: true });
+    if (debounced === urlQuery) return;
+    written.current = debounced;
+    update({ q: debounced }, { replace: true });
   }, [debounced]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (urlQuery === written.current) return;
+    written.current = urlQuery;
+    setQuery(urlQuery);
+  }, [urlQuery]);
 
   const watching = tab === 'watchlist';
   const marketQuery = watching

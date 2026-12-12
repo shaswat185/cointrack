@@ -4,6 +4,7 @@ import { useSettings } from '../context/contexts';
 import { PHONE, useMediaQuery } from '../hooks/useMediaQuery';
 import { sortCoins } from '../lib/coins';
 import { formatCompact, formatMoney } from '../lib/format';
+import { thumbnail } from '../lib/text';
 import { Change } from './Change';
 import { Sparkline } from './Sparkline';
 import { WatchButton } from './WatchButton';
@@ -38,7 +39,7 @@ const Row = memo(function Row({ coin, currency }) {
       <td className="wide muted">{coin.market_cap_rank ?? '—'}</td>
       <td className="left">
         <Link to={`/coin/${coin.id}`} className="coin-link">
-          <img src={coin.image} alt="" width="28" height="28" loading="lazy" decoding="async" />
+          <img src={thumbnail(coin.image)} alt="" width="28" height="28" loading="lazy" decoding="async" />
           <span className="coin-text">
             <span className="coin-name">{coin.name}</span>{' '}
             <span className="muted">{coin.symbol?.toUpperCase()}</span>

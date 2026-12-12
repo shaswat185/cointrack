@@ -50,5 +50,6 @@ lib/                 pure functions: formatting, sorting, chart maths, portfolio
 
 ## Deploying
 
-This is a single-page app: configure your host to serve `index.html` for unknown paths,
-otherwise refreshing `/coin/bitcoin` returns 404.
+This is a single-page app, so the host must serve `index.html` for unknown paths.
+`vercel.json` does that on Vercel and lets browsers cache the hashed files in `/assets` for a year.
+Other hosts need the equivalent setting.

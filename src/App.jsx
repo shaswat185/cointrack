@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { defaultClient } from './api/defaultClient';
 import { BottomNav } from './components/BottomNav';
@@ -9,15 +9,30 @@ import { VaadaWatcher } from './components/VaadaWatcher';
 import { ClientContext } from './context/contexts';
 import { SettingsProvider } from './context/SettingsProvider';
 import { PHONE, useMediaQuery } from './hooks/useMediaQuery';
+import { whenIdle } from './lib/idle';
 import HomePage from './pages/HomePage';
 import NotFoundPage from './pages/NotFoundPage';
 
 // The landing page ships in the main bundle; the others load on demand.
-const CoinPage = lazy(() => import('./pages/CoinPage'));
-const PortfolioPage = lazy(() => import('./pages/PortfolioPage'));
+const loadCoinPage = () => import('./pages/CoinPage');
+const loadPortfolioPage = () => import('./pages/PortfolioPage');
+const CoinPage = lazy(loadCoinPage);
+const PortfolioPage = lazy(loadPortfolioPage);
 
 function Pages() {
   const { pathname } = useLocation();
+
+  // Fetch the other pages' code in idle time, so the first tap on them is instant.
+  useEffect(
+    () =>
+      whenIdle(() => {
+        // A failed prefetch is harmless: the real navigation retries the import.
+        loadCoinPage().catch(() => {});
+        loadPortfolioPage().catch(() => {});
+      }),
+    [],
+  );
+
   return (
     <main>
       <VaadaWatcher />

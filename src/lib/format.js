@@ -34,7 +34,8 @@ export function formatCompact(value, currency) {
 
 export function formatNumber(value, currency) {
   if (!isNumber(value)) return DASH;
-  return formatter(currency, { maximumFractionDigits: 0 }).format(value);
+  const huge = Math.abs(value) >= 1e11;
+  return formatter(currency, huge ? { notation: 'compact', maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }).format(value);
 }
 
 export function formatPercent(value) {
@@ -43,3 +44,8 @@ export function formatPercent(value) {
 }
 
 export const tone = (value) => (value > 0 ? 'up' : value < 0 ? 'down' : '');
+
+export function formatQuantity(value, currency) {
+  if (!isNumber(value)) return DASH;
+  return formatter(currency, { maximumFractionDigits: 8 }).format(value);
+}

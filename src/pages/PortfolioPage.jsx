@@ -8,7 +8,7 @@ import { VaadaList } from '../components/VaadaList';
 import { useSettings } from '../context/contexts';
 import { useResource } from '../hooks/useResource';
 import { useTitle } from '../hooks/useTitle';
-import { formatMoney, tone } from '../lib/format';
+import { formatMoney, formatQuantity, tone } from '../lib/format';
 import { summarizePortfolio } from '../lib/portfolio';
 
 const signed = (value, currency) =>
@@ -44,7 +44,7 @@ export default function PortfolioPage() {
         <>
           {error && !held.data && <ErrorState error={error} onRetry={held.refresh} />}
           {held.data && <StaleNotice error={error} />}
-          <dl className="stats">
+          <dl className="stats totals">
             <div>
               <dt>Current value</dt>
               <dd>{formatMoney(totals.value, currency)}</dd>
@@ -69,8 +69,8 @@ export default function PortfolioPage() {
               <thead>
                 <tr>
                   <th scope="col" className="left">Coin</th>
-                  <th scope="col" className="wide">Quantity</th>
-                  <th scope="col" className="wide">Price</th>
+                  <th scope="col">Quantity</th>
+                  <th scope="col">Price</th>
                   <th scope="col">Value</th>
                   <th scope="col">Profit / loss</th>
                   <th scope="col"><span className="sr-only">Actions</span></th>
@@ -81,16 +81,15 @@ export default function PortfolioPage() {
                   <tr key={row.id}>
                     <td className="left">
                       <Link to={`/coin/${row.coinId}`}>{nameOf(row.coinId)}</Link>
-                      <div className="narrow muted">× {row.quantity}</div>
                     </td>
-                    <td className="wide">{row.quantity}</td>
-                    <td className="wide">{formatMoney(row.price, currency)}</td>
-                    <td>{formatMoney(row.value, currency)}</td>
-                    <td className="pnl">
+                    <td data-label="Quantity">{formatQuantity(row.quantity, currency)}</td>
+                    <td data-label="Price">{formatMoney(row.price, currency)}</td>
+                    <td data-label="Value">{formatMoney(row.value, currency)}</td>
+                    <td className="pnl" data-label="Profit / loss">
                       <span className={tone(row.profit)}>{signed(row.profit, currency)}</span>{' '}
                       <Change value={row.profitPercent ?? undefined} />
                     </td>
-                    <td>
+                    <td className="actions">
                       <RemoveButton name={nameOf(row.coinId)} onConfirm={() => removeHolding(row.id)} />
                     </td>
                   </tr>
