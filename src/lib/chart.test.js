@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildScale, downsample, linePath } from './chart';
+import { buildScale, downsample, hourlySeries, lastDays, linePath } from './chart';
 
 describe('downsample', () => {
   const series = Array.from({ length: 1000 }, (_, i) => [i, i === 500 ? 9999 : i % 10]);
@@ -33,5 +33,21 @@ describe('scale and path', () => {
   it('returns an empty path when there is nothing to draw', () => {
     expect(linePath([], 10, 10)).toBe('');
     expect(linePath([1], 10, 10)).toBe('');
+  });
+});
+
+describe('series from data already loaded', () => {
+  const HOUR = 3_600_000;
+  it('timestamps hourly prices and pins the end to the current price', () => {
+    // The sparkline may be quoted in another currency; only its shape is trusted.
+    expect(hourlySeries([1, 2, 4], 10 * HOUR, 400)).toEqual([[8 * HOUR, 100], [9 * HOUR, 200], [10 * HOUR, 400]]);
+    expect(hourlySeries([], 10 * HOUR, 400)).toEqual([]);
+    expect(hourlySeries([1, 2], HOUR, undefined)).toEqual([[0, 1], [HOUR, 2]]);
+  });
+  it('slices the trailing window', () => {
+    const series = [0, 1, 2, 3].map((d) => [d * 24 * HOUR, d]);
+    expect(lastDays(series, 1).map(([, v]) => v)).toEqual([2, 3]);
+    expect(lastDays(series, 30)).toHaveLength(4);
+    expect(lastDays([], 30)).toEqual([]);
   });
 });

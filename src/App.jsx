@@ -1,11 +1,14 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { defaultClient } from './api/defaultClient';
+import { BottomNav } from './components/BottomNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { Skeleton } from './components/States';
+import { VaadaWatcher } from './components/VaadaWatcher';
 import { ClientContext } from './context/contexts';
 import { SettingsProvider } from './context/SettingsProvider';
+import { PHONE, useMediaQuery } from './hooks/useMediaQuery';
 import HomePage from './pages/HomePage';
 import NotFoundPage from './pages/NotFoundPage';
 
@@ -17,6 +20,7 @@ function Pages() {
   const { pathname } = useLocation();
   return (
     <main>
+      <VaadaWatcher />
       <ErrorBoundary key={pathname}>
         <Suspense fallback={<Skeleton label="Loading page" />}>
           <Routes>
@@ -31,6 +35,10 @@ function Pages() {
   );
 }
 
+function PhoneNav() {
+  return useMediaQuery(PHONE) ? <BottomNav /> : null;
+}
+
 export default function App({ client = defaultClient }) {
   return (
     <ClientContext.Provider value={client}>
@@ -43,6 +51,7 @@ export default function App({ client = defaultClient }) {
             <a href="https://www.coingecko.com" target="_blank" rel="noreferrer noopener">CoinGecko</a>. Not
             financial advice.
           </footer>
+          <PhoneNav />
         </BrowserRouter>
       </SettingsProvider>
     </ClientContext.Provider>

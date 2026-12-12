@@ -10,6 +10,8 @@ Live cryptocurrency tracker built with React and Vite, using the CoinGecko API.
 - Coin page: price chart (24H to 1Y), key stats, two-way converter
 - INR / USD / EUR, light and dark theme, global market stats and trending coins
 - Auto refresh while the tab is visible
+- **Vaada**: seal a note to your future self that opens only when a coin reaches your price
+- Phone layout with bottom navigation and card-style rows
 
 ## Run it
 
@@ -17,7 +19,7 @@ Needs Node.js 20.19+ (or 22.12+).
 
 ```bash
 npm install
-cp .env.example .env   # optional: add your CoinGecko demo key
+cp .env.example .env   # strongly recommended: add a free CoinGecko demo key
 npm run dev
 ```
 
@@ -39,9 +41,10 @@ lib/                 pure functions: formatting, sorting, chart maths, portfolio
 
 `api/client.js` handles the limits of a free API:
 
-- TTL cache (memory, plus localStorage for first-page market data) so revisits render instantly
+- TTL cache (memory, plus a bounded localStorage cache) so revisits render instantly
 - identical concurrent requests are merged into one
-- rate limits and server errors are retried with backoff, honouring `Retry-After`
+- server errors are retried with backoff; after a rate limit it cools down and retries later
+- the coin page is built from already loaded list data, and 24H/7D charts need no request
 - if a refresh fails, the last saved data is shown with a notice
 - requests are cancelled when no component needs them
 

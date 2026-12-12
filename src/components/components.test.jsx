@@ -15,6 +15,20 @@ describe('PriceChart', () => {
     expect(selected).toHaveTextContent('$30.00');
   });
 
+  it('keeps the reading on screen after a finger lifts', () => {
+    render(<PriceChart prices={[[1, 10], [2, 20], [3, 30]]} currency="usd" label="X" />);
+    const chart = screen.getByRole('img');
+    chart.getBoundingClientRect = () => ({ left: 0, width: 100 });
+    const touch = (type) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX: 0, relatedTarget: document.body });
+      Object.defineProperty(event, 'pointerType', { value: 'touch' });
+      fireEvent(chart, event);
+    };
+    touch('pointerdown');
+    touch('pointerout');
+    expect(screen.getByRole('status')).toHaveTextContent('$10.00');
+  });
+
   it('explains when there is not enough data', () => {
     render(<PriceChart prices={[]} currency="usd" label="X" />);
     expect(screen.getByText(/no chart data/i)).toBeInTheDocument();

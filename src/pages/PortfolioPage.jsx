@@ -1,9 +1,10 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { marketsQuery, ratesQuery } from '../api/queries';
 import { Change } from '../components/Change';
 import { HoldingForm } from '../components/HoldingForm';
+import { RemoveButton } from '../components/RemoveButton';
 import { ErrorState, StaleNotice } from '../components/States';
+import { VaadaList } from '../components/VaadaList';
 import { useSettings } from '../context/contexts';
 import { useResource } from '../hooks/useResource';
 import { useTitle } from '../hooks/useTitle';
@@ -13,24 +14,9 @@ import { summarizePortfolio } from '../lib/portfolio';
 const signed = (value, currency) =>
   value === null ? '—' : `${value > 0 ? '+' : ''}${formatMoney(value, currency)}`;
 
-function RemoveButton({ name, onConfirm }) {
-  const [armed, setArmed] = useState(false);
-  return (
-    <button
-      type="button"
-      className={`button${armed ? ' danger' : ''}`}
-      aria-label={armed ? `Confirm removing ${name}` : `Remove ${name}`}
-      onClick={() => (armed ? onConfirm() : setArmed(true))}
-      onBlur={() => setArmed(false)}
-    >
-      {armed ? 'Confirm?' : 'Remove'}
-    </button>
-  );
-}
-
 export default function PortfolioPage() {
   useTitle('Portfolio');
-  const { currency, holdings, removeHolding } = useSettings();
+  const { currency, holdings, removeHolding, vaadas } = useSettings();
 
   const top = useResource(marketsQuery({ currency }));
   const ids = [...new Set(holdings.map((h) => h.coinId))].sort();
@@ -113,6 +99,13 @@ export default function PortfolioPage() {
             </table>
           </div>
         </>
+      )}
+
+      {vaadas.length > 0 && (
+        <section className="card">
+          <h2>Your Vaada notes</h2>
+          <VaadaList vaadas={vaadas} />
+        </section>
       )}
 
       <HoldingForm coins={top.data ?? []} />

@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { fakeClient } from './test/fakeApi';
 
@@ -130,11 +130,25 @@ describe('coin page', () => {
     expect(marketCap).toHaveTextContent(/^₹1LCr$/);
   });
 
-  it('loads another chart range', async () => {
+  it('serves 30D, 90D and 1Y from a single request', async () => {
     const { user, requested } = open('/coin/bitcoin');
-    await user.click(await screen.findByRole('button', { name: '30D' }));
-    await waitFor(() => expect(requested().some((u) => u.searchParams.get('days') === '30')).toBe(true));
-    expect(screen.getByRole('button', { name: '30D' })).toHaveAttribute('aria-pressed', 'true');
+    for (const range of ['30D', '90D', '1Y']) await user.click(await screen.findByRole('button', { name: range }));
+    expect(await screen.findByRole('img', { name: /price chart/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1Y' })).toHaveAttribute('aria-pressed', 'true');
+    const long = requested().filter((u) => Number(u.searchParams.get('days')) > 7);
+    expect(long.map((u) => u.searchParams.get('days'))).toEqual(['365']);
+  });
+
+  it('opens from the list with stats and charts even when coin requests are rate limited', async () => {
+    const { user, requested } = open('/', { failOn: /^\/coins\/bitcoin/ });
+    await user.click(await screen.findByRole('link', { name: /bitcoin btc/i }));
+    expect(await screen.findByRole('heading', { level: 1, name: /bitcoin/i })).toBeInTheDocument();
+    expect(screen.getByText('24h high').nextSibling).toHaveTextContent('₹110.00');
+    expect(screen.getByRole('img', { name: /price chart/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '24H' }));
+    expect(screen.getByRole('img', { name: /price chart/i })).toBeInTheDocument();
+    expect(requested().some((u) => u.pathname.endsWith('/market_chart'))).toBe(false);
+    expect(await screen.findByText(/more details will load/i)).toBeInTheDocument();
   });
 
   it('reads chart values from the keyboard', async () => {
@@ -207,5 +221,72 @@ describe('unknown routes', () => {
   it('shows a not found page', async () => {
     open('/nowhere');
     expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument();
+  });
+});
+
+describe('phone layout', () => {
+  const onPhone = () =>
+    vi.stubGlobal('matchMedia', (query) => ({
+      matches: query.includes('max-width'),
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('navigates with a bottom bar, including the watchlist', async () => {
+    onPhone();
+    const { user } = open();
+    const bar = await screen.findByRole('navigation', { name: 'Main' });
+    expect(bar).toHaveClass('bottom-nav');
+    await user.click(within(bar).getByRole('link', { name: /watchlist/i }));
+    expect(await screen.findByText(/your watchlist is empty/i)).toBeInTheDocument();
+    expect(within(bar).getByRole('link', { name: /watchlist/i })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('does not mention keyboard shortcuts', async () => {
+    onPhone();
+    open();
+    expect(await screen.findByRole('searchbox')).toHaveAttribute('placeholder', 'Search coins');
+  });
+
+  it('sorts from a menu, since there are no column headers', async () => {
+    onPhone();
+    const { user } = open();
+    await table();
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'current_price:asc');
+    expect(await coinNames()).toEqual(['Bitcoin Cash', 'Ethereum', 'Bitcoin']);
+  });
+});
+
+describe('vaada (sealed notes)', () => {
+  const seal = async (user, target, note) => {
+    await user.type(await screen.findByLabelText(/open when price reaches/i), target);
+    await user.type(screen.getByLabelText(/message to your future self/i), note);
+    await user.click(screen.getByRole('button', { name: /seal it/i }));
+  };
+
+  it('hides the note until the price gets there', async () => {
+    const { user } = open('/coin/bitcoin');
+    await seal(user, '4000', 'Do not panic sell');
+    expect(screen.getByText(/opens when price falls to ₹4,000.00/i)).toBeInTheDocument();
+    expect(screen.queryByText('Do not panic sell')).not.toBeInTheDocument();
+  });
+
+  it('opens it with a banner once the price crosses', async () => {
+    localStorage.setItem('cointrack:vaadas', JSON.stringify([
+      { id: 'v1', coinId: 'ethereum', coinName: 'Ethereum', currency: 'inr', target: 250, direction: 'above', note: 'Book some profit', createdAt: 0 },
+    ]));
+    const { user } = open('/portfolio');
+    const banner = await screen.findByRole('region', { name: /vaada opened/i });
+    expect(banner).toHaveTextContent('Book some profit');
+    await user.click(within(banner).getByRole('button', { name: /got it/i }));
+    expect(screen.queryByRole('region', { name: /vaada opened/i })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('cointrack:vaadas'))[0]).toMatchObject({ seen: true });
+  });
+
+  it('validates input', async () => {
+    const { user } = open('/coin/bitcoin');
+    await user.click(await screen.findByRole('button', { name: /seal it/i }));
+    expect(screen.getByText(/write a message/i)).toBeInTheDocument();
   });
 });

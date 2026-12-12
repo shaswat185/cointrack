@@ -47,8 +47,8 @@ describe('createClient', () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
-  it('retries rate limits and server errors with backoff', async () => {
-    const { client, sleep } = setup([fail(429), fail(503), ok('done')]);
+  it('retries server errors with backoff', async () => {
+    const { client, sleep } = setup([fail(502), fail(503), ok('done')]);
     expect((await client.get('/x')).data).toBe('done');
     expect(sleep.mock.calls.map((c) => c[0])).toEqual([1000, 2000]);
   });
@@ -61,6 +61,46 @@ describe('createClient', () => {
     const long = setup([fail(429, { 'retry-after': '60' })]);
     await expect(long.client.get('/y')).rejects.toMatchObject({ status: 429 });
     expect(long.sleep).not.toHaveBeenCalled();
+  });
+
+  it('does not burn quota retrying a rate limit, and cools down', async () => {
+    const { client, fetchFn, sleep, advance } = setup([fail(429), ok('later')]);
+    await expect(client.get('/x')).rejects.toMatchObject({ status: 429, retryAt: 30_000 });
+    expect(sleep).not.toHaveBeenCalled();
+    await expect(client.get('/y')).rejects.toMatchObject({ status: 429, retryAt: 30_000 });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    advance(30_001);
+    expect((await client.get('/y')).data).toBe('later');
+  });
+
+  it('lets a manual retry through during the cool-down', async () => {
+    const { client } = setup([fail(429), ok(1)]);
+    await expect(client.get('/x')).rejects.toMatchObject({ status: 429 });
+    expect((await client.get('/x', {}, { force: true })).data).toBe(1);
+  });
+
+  it('retries an unreachable network only once', async () => {
+    const down = new TypeError('Failed to fetch');
+    const { client, fetchFn } = setup([down, down, down]);
+    await expect(client.get('/x')).rejects.toMatchObject({ status: 0 });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps only a limited number of persisted responses and spares other data', async () => {
+    localStorage.setItem('cointrack:holdings', '[]');
+    const { client } = setup(Array.from({ length: 45 }, (_, i) => ok(i)));
+    for (let i = 0; i < 45; i += 1) await client.get(`/c${i}`, {}, { persist: true });
+    const cached = Object.keys(localStorage).filter((k) => k.startsWith('cointrack:cache:'));
+    expect(cached.length).toBeLessThanOrEqual(30);
+    expect(cached.some((k) => k.endsWith('/c44'))).toBe(true);
+    expect(localStorage.getItem('cointrack:holdings')).toBe('[]');
+  });
+
+  it('lists cached responses for a path', async () => {
+    const { client } = setup([ok('a'), ok('b')]);
+    await client.get('/m', { p: 1 });
+    await client.get('/m', { p: 2 });
+    expect(client.cached('/m').map((c) => [c.params.get('p'), c.data])).toEqual([['1', 'a'], ['2', 'b']]);
   });
 
   it('does not retry client errors', async () => {

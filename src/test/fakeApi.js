@@ -13,7 +13,9 @@ export const coin = (id, over = {}) => ({
   price_change_percentage_1h_in_currency: 0.5,
   price_change_percentage_24h_in_currency: 2,
   price_change_percentage_7d_in_currency: -3,
-  sparkline_in_7d: { price: [1, 2, 3] },
+  sparkline_in_7d: { price: Array.from({ length: 168 }, (_, i) => 100 + (i % 7)) },
+  high_24h: 110,
+  low_24h: 90,
   ...over,
 });
 
@@ -67,11 +69,12 @@ function route(url) {
 }
 
 /** A real client over a fake network, so tests cover caching and error mapping too. */
-export function fakeClient({ failWith } = {}) {
-  const state = { failWith };
+export function fakeClient({ failWith, failOn } = {}) {
+  const state = { failWith, failOn };
   const fetchFn = vi.fn(async (url) => {
     const body = route(url);
-    const status = state.failWith ?? (body === null ? 404 : 200);
+    const failing = state.failOn?.test(new URL(url).pathname) ? 429 : state.failWith;
+    const status = failing ?? (body === null ? 404 : 200);
     return { ok: status === 200, status, headers: new Headers(), json: async () => body };
   });
   const client = createClient({ baseUrl: 'https://api.test', fetchFn, sleep: async () => {} });

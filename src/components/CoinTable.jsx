@@ -1,6 +1,7 @@
 import { memo, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSettings } from '../context/contexts';
+import { PHONE, useMediaQuery } from '../hooks/useMediaQuery';
 import { sortCoins } from '../lib/coins';
 import { formatCompact, formatMoney } from '../lib/format';
 import { Change } from './Change';
@@ -18,6 +19,16 @@ const COLUMNS = [
   { key: 'total_volume', label: 'Volume (24h)', className: 'widest' },
 ];
 
+const SORT_MENU = [
+  ['market_cap_rank:asc', 'Market rank'],
+  ['current_price:desc', 'Price: high to low'],
+  ['current_price:asc', 'Price: low to high'],
+  ['price_change_percentage_24h_in_currency:desc', 'Top gainers (24h)'],
+  ['price_change_percentage_24h_in_currency:asc', 'Top losers (24h)'],
+  ['total_volume:desc', 'Highest volume'],
+  ['name:asc', 'Name A–Z'],
+];
+
 const Row = memo(function Row({ coin, currency }) {
   return (
     <tr>
@@ -28,17 +39,19 @@ const Row = memo(function Row({ coin, currency }) {
       <td className="left">
         <Link to={`/coin/${coin.id}`} className="coin-link">
           <img src={coin.image} alt="" width="28" height="28" loading="lazy" decoding="async" />
-          <span className="coin-name">{coin.name}</span>{' '}
-          <span className="muted">{coin.symbol?.toUpperCase()}</span>
+          <span className="coin-text">
+            <span className="coin-name">{coin.name}</span>{' '}
+            <span className="muted">{coin.symbol?.toUpperCase()}</span>
+          </span>
         </Link>
       </td>
-      <td>{formatMoney(coin.current_price, currency)}</td>
+      <td className="price-cell">{formatMoney(coin.current_price, currency)}</td>
       <td className="wide"><Change value={coin.price_change_percentage_1h_in_currency} /></td>
-      <td><Change value={coin.price_change_percentage_24h_in_currency} /></td>
+      <td className="change-cell"><Change value={coin.price_change_percentage_24h_in_currency} /></td>
       <td className="wide"><Change value={coin.price_change_percentage_7d_in_currency} /></td>
       <td className="wide">{formatCompact(coin.market_cap, currency)}</td>
       <td className="widest">{formatCompact(coin.total_volume, currency)}</td>
-      <td className="widest"><Sparkline prices={coin.sparkline_in_7d?.price} /></td>
+      <td className="widest spark-cell"><Sparkline prices={coin.sparkline_in_7d?.price} /></td>
     </tr>
   );
 });
@@ -46,6 +59,7 @@ const Row = memo(function Row({ coin, currency }) {
 export function CoinTable({ coins }) {
   const { currency } = useSettings();
   const [sort, setSort] = useState({ key: 'market_cap_rank', dir: 'asc' });
+  const phone = useMediaQuery(PHONE);
   const sorted = useMemo(() => sortCoins(coins, sort), [coins, sort]);
 
   const sortBy = (key) =>
@@ -57,7 +71,23 @@ export function CoinTable({ coins }) {
 
   return (
     <div className="table-scroll">
-      <table aria-label="Cryptocurrency markets">
+      {phone && (
+        <label className="sort-menu">
+          Sort by
+          <select
+            value={`${sort.key}:${sort.dir}`}
+            onChange={(e) => {
+              const [key, dir] = e.target.value.split(':');
+              setSort({ key, dir });
+            }}
+          >
+            {SORT_MENU.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <table className="markets" aria-label="Cryptocurrency markets">
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">Watchlist</span></th>

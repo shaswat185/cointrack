@@ -10,6 +10,10 @@ const isHoldingList = (v) =>
   Array.isArray(v) &&
   v.every((h) => h && typeof h.coinId === 'string' && Number.isFinite(h.quantity) && Number.isFinite(h.buyPrice));
 
+const isVaadaList = (v) =>
+  Array.isArray(v) &&
+  v.every((x) => x && typeof x.coinId === 'string' && typeof x.note === 'string' && Number.isFinite(x.target));
+
 const preferredTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -19,6 +23,8 @@ export function SettingsProvider({ children }) {
   const [theme, setTheme] = usePersistentState('cointrack:theme', preferredTheme(), isTheme);
   const [watchlist, setWatchlist] = usePersistentState('cointrack:watchlist', EMPTY, isIdList);
   const [holdings, setHoldings] = usePersistentState('cointrack:holdings', EMPTY, isHoldingList);
+
+  const [vaadas, setVaadas] = usePersistentState('cointrack:vaadas', EMPTY, isVaadaList);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -38,12 +44,24 @@ export function SettingsProvider({ children }) {
     [setHoldings],
   );
 
+  const addVaada = useCallback(
+    (vaada) => setVaadas((list) => [...list, { ...vaada, id: newId(), createdAt: Date.now() }]),
+    [setVaadas],
+  );
+  const updateVaada = useCallback(
+    (id, changes) => setVaadas((list) => list.map((v) => (v.id === id ? { ...v, ...changes } : v))),
+    [setVaadas],
+  );
+  const removeVaada = useCallback((id) => setVaadas((list) => list.filter((v) => v.id !== id)), [setVaadas]);
+
   const value = useMemo(
     () => ({
       currency, setCurrency, theme, toggleTheme,
       watchlist, toggleWatch, holdings, addHolding, removeHolding,
+      vaadas, addVaada, updateVaada, removeVaada,
     }),
-    [currency, setCurrency, theme, toggleTheme, watchlist, toggleWatch, holdings, addHolding, removeHolding],
+    [currency, setCurrency, theme, toggleTheme, watchlist, toggleWatch, holdings, addHolding, removeHolding,
+      vaadas, addVaada, updateVaada, removeVaada],
   );
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

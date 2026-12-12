@@ -1,8 +1,10 @@
 import { Link, NavLink } from 'react-router-dom';
 import { CURRENCIES, useSettings } from '../context/contexts';
+import { PHONE, useMediaQuery } from '../hooks/useMediaQuery';
 
 export function Header() {
   const { currency, setCurrency, theme, toggleTheme } = useSettings();
+  const phone = useMediaQuery(PHONE);
   const next = theme === 'dark' ? 'light' : 'dark';
   return (
     <header className="header">
@@ -10,10 +12,12 @@ export function Header() {
         <img src="/cryptocurrency.png" alt="" width="28" height="28" />
         CoinTrack
       </Link>
-      <nav aria-label="Main">
-        <NavLink to="/" end>Markets</NavLink>
-        <NavLink to="/portfolio">Portfolio</NavLink>
-      </nav>
+      {!phone && (
+        <nav aria-label="Main">
+          <NavLink to="/" end>Markets</NavLink>
+          <NavLink to="/portfolio">Portfolio</NavLink>
+        </nav>
+      )}
       <div className="header-actions">
         <label>
           <span className="sr-only">Currency</span>

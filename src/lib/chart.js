@@ -44,3 +44,18 @@ export function linePath(values, width, height) {
     .map((v, i) => `${i ? 'L' : 'M'}${scale.x(i).toFixed(2)},${scale.y(v).toFixed(2)}`)
     .join('');
 }
+
+const HOUR = 3_600_000;
+
+/** Turns a sparkline into [time, price] pairs ending at `end`, scaled to the current price. */
+export function hourlySeries(prices, end, current) {
+  const last = prices[prices.length - 1];
+  const factor = current && last ? current / last : 1;
+  return prices.map((price, i) => [end - (prices.length - 1 - i) * HOUR, price * factor]);
+}
+
+export function lastDays(series, days) {
+  if (!series.length) return series;
+  const from = series[series.length - 1][0] - days * 24 * HOUR;
+  return series.filter(([time]) => time >= from);
+}

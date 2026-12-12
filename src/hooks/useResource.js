@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useClient } from '../context/contexts';
 
+const MAX_AUTO_RETRIES = 4;
+const FIRST_RETRY = 15_000;
+
+const isTemporary = ({ status }) => status === 0 || status === 429 || status >= 500;
+
 /**
  * Subscribes a component to one API query.
  * - cached data renders immediately
@@ -38,22 +43,38 @@ export function useResource(query, { refreshMs, group } = {}) {
     setTick((t) => t + 1);
   }, []);
 
+  const retries = useRef({ key: null, count: 0 });
   useEffect(() => {
-    if (!refreshMs || !key) return undefined;
-    const poll = () => {
-      if (document.visibilityState === 'visible') refresh();
-    };
-    const timer = setInterval(poll, refreshMs);
-    // Catch up on return; the TTL decides whether a request is actually needed.
-    const onVisible = () => {
+    if (state.key !== key || state.loading) return undefined;
+    if (retries.current.key !== key || !state.error) retries.current = { key, count: 0 };
+    const { error } = state;
+    const { count } = retries.current;
+    if (!error || !isTemporary(error) || count >= MAX_AUTO_RETRIES) return undefined;
+    const cooldown = error.retryAt ? error.retryAt - Date.now() + 500 : 0;
+    const timer = setTimeout(
+      () => {
+        if (document.visibilityState !== 'visible') return;
+        retries.current.count += 1;
+        setTick((t) => t + 1);
+      },
+      Math.max(cooldown, FIRST_RETRY * 2 ** count),
+    );
+    return () => clearTimeout(timer);
+  }, [state, key]);
+
+  // Polling and catch-up both go through the cache, so the TTL limits real requests.
+  useEffect(() => {
+    if (!key) return undefined;
+    const reload = () => {
       if (document.visibilityState === 'visible') setTick((t) => t + 1);
     };
-    document.addEventListener('visibilitychange', onVisible);
+    const timer = refreshMs ? setInterval(reload, refreshMs) : undefined;
+    document.addEventListener('visibilitychange', reload);
     return () => {
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', reload);
     };
-  }, [key, refreshMs, refresh]);
+  }, [key, refreshMs]);
 
   if (!key) return { data: undefined, loading: false, refresh };
   if (state.key === key) return { ...state, refresh };

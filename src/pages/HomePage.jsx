@@ -6,11 +6,12 @@ import { MarketOverview } from '../components/MarketOverview';
 import { ErrorState, Skeleton, StaleNotice } from '../components/States';
 import { useSettings } from '../context/contexts';
 import { useDebounce } from '../hooks/useDebounce';
+import { PHONE, useMediaQuery } from '../hooks/useMediaQuery';
 import { useResource } from '../hooks/useResource';
 import { useTitle } from '../hooks/useTitle';
 import { filterCoins } from '../lib/coins';
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 95_000;
 
 function useSlashToFocus(ref) {
   useEffect(() => {
@@ -33,6 +34,7 @@ export default function HomePage() {
   const [query, setQuery] = useState(() => params.get('q') ?? '');
   const debounced = useDebounce(query.trim().toLowerCase(), 300);
   const inputRef = useRef(null);
+  const phone = useMediaQuery(PHONE);
   useSlashToFocus(inputRef);
 
   const update = (changes, options) =>
@@ -97,20 +99,22 @@ export default function HomePage() {
       <MarketOverview />
 
       <div className="toolbar">
-        <div className="tabs" role="tablist" aria-label="Coin lists">
-          <button type="button" role="tab" aria-selected={!watching} onClick={() => update({ tab: '' })}>
-            All coins
-          </button>
-          <button type="button" role="tab" aria-selected={watching} onClick={() => update({ tab: 'watchlist' })}>
-            Watchlist ({watchlist.length})
-          </button>
-        </div>
+        {!phone && (
+          <div className="tabs" role="tablist" aria-label="Coin lists">
+            <button type="button" role="tab" aria-selected={!watching} onClick={() => update({ tab: '' })}>
+              All coins
+            </button>
+            <button type="button" role="tab" aria-selected={watching} onClick={() => update({ tab: 'watchlist' })}>
+              Watchlist ({watchlist.length})
+            </button>
+          </div>
+        )}
         <input
           ref={inputRef}
           type="search"
           className="search"
           aria-label="Search coins"
-          placeholder="Search coins  ( / )"
+          placeholder={phone ? 'Search coins' : 'Search coins  ( / )'}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

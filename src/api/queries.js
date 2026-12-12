@@ -17,7 +17,7 @@ export function marketsQuery({ currency, page = 1, ids }) {
       price_change_percentage: '1h,24h,7d',
     },
     // Only first pages are persisted, to stay well inside the storage quota.
-    options: { ttl: MINUTE, persist: !ids && page === 1 },
+    options: { ttl: 90 * SECOND, persist: !ids && page === 1 },
   };
 }
 
@@ -33,11 +33,11 @@ export const coinQuery = (id) => ({
   path: `/coins/${encodeURIComponent(id)}`,
   // Skipping the unused sections cuts the response to a fraction of its size.
   params: { localization: false, tickers: false, community_data: false, developer_data: false },
-  options: { ttl: MINUTE },
+  options: { ttl: 2 * MINUTE, persist: true },
 });
 
 export const chartQuery = (id, currency, days) => ({
   path: `/coins/${encodeURIComponent(id)}/market_chart`,
   params: { vs_currency: currency, days },
-  options: { ttl: days === 1 ? MINUTE : 5 * MINUTE },
+  options: days > 7 ? { ttl: 30 * MINUTE, persist: true } : { ttl: 5 * MINUTE },
 });

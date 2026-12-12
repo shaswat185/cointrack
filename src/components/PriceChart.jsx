@@ -49,7 +49,8 @@ export function PriceChart({ prices, currency, label }) {
           tabIndex={0}
           onPointerMove={onPointer}
           onPointerDown={onPointer}
-          onPointerLeave={() => setActive(null)}
+          // A finger lifting is not "leaving": keep the reading so it can be read.
+          onPointerLeave={(e) => e.pointerType !== 'touch' && setActive(null)}
           onKeyDown={onKeyDown}
           onBlur={() => setActive(null)}
         >

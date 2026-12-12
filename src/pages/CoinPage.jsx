@@ -6,10 +6,13 @@ import { Converter } from '../components/Converter';
 import { HoldingForm } from '../components/HoldingForm';
 import { PriceChart } from '../components/PriceChart';
 import { ErrorState, Skeleton, StaleNotice } from '../components/States';
+import { VaadaPanel } from '../components/VaadaPanel';
 import { WatchButton } from '../components/WatchButton';
 import { useSettings } from '../context/contexts';
 import { useResource } from '../hooks/useResource';
+import { useSnapshot } from '../hooks/useSnapshot';
 import { useTitle } from '../hooks/useTitle';
+import { hourlySeries, lastDays } from '../lib/chart';
 import { formatCompact, formatMoney, formatNumber } from '../lib/format';
 import { safeUrl, stripHtml } from '../lib/text';
 
@@ -21,10 +24,22 @@ const RANGES = [
   [365, '1Y'],
 ];
 
-function Chart({ coinId, name }) {
+function Chart({ coinId, name, snapshot }) {
   const { currency } = useSettings();
   const [days, setDays] = useState(7);
-  const chart = useResource(chartQuery(coinId, currency, days));
+
+  // 24H and 7D come from the list's sparkline; longer ranges share one yearly request.
+  const sparkline = snapshot?.coin.sparkline_in_7d?.price;
+  const local = days <= 7 && sparkline?.length > 24;
+  const chart = useResource(local ? null : chartQuery(coinId, currency, days > 7 ? 365 : days));
+
+  let prices;
+  if (local) {
+    const series = hourlySeries(sparkline, snapshot.updatedAt, snapshot.coin.current_price);
+    prices = lastDays(series, days);
+  } else if (chart.data) {
+    prices = lastDays(chart.data.prices ?? [], days);
+  }
 
   return (
     <section className="card">
@@ -35,8 +50,8 @@ function Chart({ coinId, name }) {
           </button>
         ))}
       </div>
-      {chart.data ? (
-        <PriceChart key={`${currency}:${days}`} prices={chart.data.prices ?? []} currency={currency} label={name} />
+      {prices ? (
+        <PriceChart key={`${currency}:${days}`} prices={prices} currency={currency} label={name} />
       ) : chart.error ? (
         <ErrorState error={chart.error} onRetry={chart.refresh} />
       ) : (
@@ -65,10 +80,13 @@ function Description({ html }) {
 
 function Coin({ coinId }) {
   const { currency } = useSettings();
-  const coin = useResource(coinQuery(coinId), { refreshMs: 90_000 });
-  useTitle(coin.data?.name);
+  const coin = useResource(coinQuery(coinId), { refreshMs: 125_000 });
+  const snapshot = useSnapshot(coinId, currency);
+  const detail = coin.data;
+  const row = snapshot?.coin;
+  useTitle(detail?.name ?? row?.name);
 
-  if (!coin.data) {
+  if (!detail && !row) {
     return coin.error ? (
       <>
         <ErrorState error={coin.error} onRetry={coin.refresh} />
@@ -79,12 +97,21 @@ function Coin({ coinId }) {
     );
   }
 
-  const { name, symbol, image, links, description, market_data: market = {} } = coin.data;
-  const price = market.current_price?.[currency];
-  const money = (field) => formatMoney(market[field]?.[currency], currency);
-  const compact = (field) => formatCompact(market[field]?.[currency], currency);
-  const supply = (value) => formatNumber(value, currency);
-  const website = safeUrl(links?.homepage?.[0]);
+  const market = detail?.market_data ?? {};
+  // Use whichever source is fresher, and fill gaps from the other.
+  const listIsNewer = row && (!detail || snapshot.updatedAt > coin.updatedAt);
+  const pick = (fromDetail, fromList) => (listIsNewer ? fromList ?? fromDetail : fromDetail ?? fromList);
+  const amount = (field) => pick(market[field]?.[currency], row?.[field]);
+
+  const name = detail?.name ?? row.name;
+  const symbol = (detail?.symbol ?? row.symbol)?.toUpperCase();
+  const image = detail?.image?.large ?? row?.image;
+  const price = amount('current_price');
+  const change = pick(market.price_change_percentage_24h, row?.price_change_percentage_24h_in_currency);
+  const money = (field) => formatMoney(amount(field), currency);
+  const compact = (field) => formatCompact(amount(field), currency);
+  const supply = (field) => formatNumber(pick(market[field], row?.[field]), currency);
+  const website = safeUrl(detail?.links?.homepage?.[0]);
   const stats = [
     ['24h high', money('high_24h')],
     ['24h low', money('low_24h')],
@@ -92,18 +119,18 @@ function Coin({ coinId }) {
     ['Volume (24h)', compact('total_volume')],
     ['All-time high', money('ath')],
     ['All-time low', money('atl')],
-    ['Circulating supply', supply(market.circulating_supply)],
-    ['Total supply', supply(market.total_supply)],
-    ['Max supply', supply(market.max_supply)],
+    ['Circulating supply', supply('circulating_supply')],
+    ['Total supply', supply('total_supply')],
+    ['Max supply', supply('max_supply')],
   ];
 
   return (
     <article>
-      <p><Link to="/">← Markets</Link></p>
+      <p className="back"><Link to="/">← Markets</Link></p>
       <div className="coin-head">
-        <img src={image?.large} alt="" width="56" height="56" />
+        <img src={image} alt="" width="56" height="56" />
         <h1>
-          {name} <span className="muted">{symbol?.toUpperCase()}</span>
+          {name} <span className="muted">{symbol}</span>
         </h1>
         <WatchButton id={coinId} name={name} />
         {website && (
@@ -111,14 +138,14 @@ function Coin({ coinId }) {
         )}
       </div>
       <p className="price">
-        {formatMoney(price, currency)} <Change value={market.price_change_percentage_24h} />
+        {formatMoney(price, currency)} <Change value={change} />
         <span className="muted"> 24h</span>
       </p>
-      <StaleNotice error={coin.error} />
+      {detail && <StaleNotice error={coin.error} />}
 
-      <Chart coinId={coinId} name={name} />
+      <Chart coinId={coinId} name={name} snapshot={snapshot} />
 
-      <dl className="stats">
+      <dl className="stats coin-stats">
         {stats.map(([term, value]) => (
           <div key={term}>
             <dt>{term}</dt>
@@ -127,13 +154,23 @@ function Coin({ coinId }) {
         ))}
       </dl>
 
-      <Converter price={price} symbol={symbol?.toUpperCase()} currency={currency} />
+      <VaadaPanel coinId={coinId} coinName={name} price={price} />
+      <Converter price={price} symbol={symbol} currency={currency} />
       {/* Remount on currency change so the suggested buy price matches it. */}
       <HoldingForm key={currency} coinId={coinId} defaultPrice={price} />
 
       <section className="card">
         <h2>About {name}</h2>
-        <Description html={description?.en} />
+        {detail ? (
+          <Description html={detail.description?.en} />
+        ) : coin.error ? (
+          <p className="muted" role="status">
+            The free API is busy. More details will load automatically.{' '}
+            <button type="button" className="link-button" onClick={coin.refresh}>Try now</button>
+          </p>
+        ) : (
+          <Skeleton rows={2} label="Loading details" />
+        )}
       </section>
     </article>
   );

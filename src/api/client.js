@@ -1,14 +1,18 @@
 const STORAGE_PREFIX = 'cointrack:cache:';
+const INDEX_KEY = 'cointrack:cache-index';
 const MAX_ENTRIES = 60;
+const MAX_PERSISTED = 30;
+const COOLDOWN = 30_000;
 const MAX_RETRIES = 2;
 const MAX_RETRY_WAIT = 10_000;
 const TIMEOUT = 15_000;
 
 export class ApiError extends Error {
-  constructor(status) {
+  constructor(status, retryAt) {
     super(`Request failed (${status || 'network'})`);
     this.name = 'ApiError';
     this.status = status;
+    this.retryAt = retryAt;
   }
 }
 
@@ -29,6 +33,8 @@ export function createClient({
 }) {
   const memory = new Map();
   const inFlight = new Map();
+  // Set after a rate limit: further calls would only extend it.
+  let cooldownUntil = 0;
 
   function buildUrl(path, params = {}) {
     const query = new URLSearchParams();
@@ -44,9 +50,30 @@ export function createClient({
     memory.delete(url);
     memory.set(url, entry);
     if (memory.size > MAX_ENTRIES) memory.delete(memory.keys().next().value);
-    if (!persist) return;
+    if (persist && storage) save(url, entry);
+  }
+
+  // Keeps the persisted cache bounded so it never crowds out the user's own data.
+  function save(url, entry) {
     try {
-      storage?.setItem(STORAGE_PREFIX + url, JSON.stringify(entry));
+      let index = [];
+      try {
+        index = JSON.parse(storage.getItem(INDEX_KEY)) ?? [];
+      } catch {
+        // A damaged index is rebuilt below.
+      }
+      index = [...index.filter((item) => item !== url), url];
+      while (index.length > MAX_PERSISTED) storage.removeItem(STORAGE_PREFIX + index.shift());
+      try {
+        storage.setItem(STORAGE_PREFIX + url, JSON.stringify(entry));
+      } catch {
+        Object.keys(storage)
+          .filter((key) => key.startsWith(STORAGE_PREFIX))
+          .forEach((key) => storage.removeItem(key));
+        index = [url];
+        storage.setItem(STORAGE_PREFIX + url, JSON.stringify(entry));
+      }
+      storage.setItem(INDEX_KEY, JSON.stringify(index));
     } catch {
       // Storage full or blocked: the memory cache still works.
     }
@@ -71,15 +98,25 @@ export function createClient({
         const response = await fetchFn(url, {
           signal: AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT)]) : signal,
         });
-        if (response.ok) return await response.json();
+        if (response.ok) {
+          const body = await response.json();
+          cooldownUntil = 0;
+          return body;
+        }
         status = response.status;
         retryAfter = Number(response.headers.get('retry-after')) * 1000;
       } catch {
         if (signal.aborted) throw abortError();
       }
-      const retryable = status === 0 || status === 429 || status >= 500;
+      // A rate limit is only retried when the server says the wait is short.
+      const retryable = status === 0 || status >= 500 || (status === 429 && retryAfter > 0);
+      const limit = status === 0 ? 1 : MAX_RETRIES;
       const delay = retryAfter || 1000 * 2 ** attempt;
-      if (!retryable || attempt >= MAX_RETRIES || delay > MAX_RETRY_WAIT) throw new ApiError(status);
+      if (!retryable || attempt >= limit || delay > MAX_RETRY_WAIT) {
+        if (status !== 429) throw new ApiError(status);
+        cooldownUntil = now() + (retryAfter || COOLDOWN);
+        throw new ApiError(status, cooldownUntil);
+      }
       await sleep(delay);
       if (signal.aborted) throw abortError();
     }
@@ -126,6 +163,14 @@ export function createClient({
   return {
     key: buildUrl,
 
+    /** Responses already in memory for a path, oldest first. */
+    cached(path) {
+      const prefix = `${baseUrl}${path}`;
+      return [...memory]
+        .filter(([url]) => url === prefix || url.startsWith(`${prefix}?`))
+        .map(([url, entry]) => ({ ...entry, params: new URL(url).searchParams }));
+    },
+
     peek(path, params) {
       return lookup(buildUrl(path, params));
     },
@@ -135,6 +180,7 @@ export function createClient({
       const cached = lookup(url);
       if (!force && cached && now() - cached.updatedAt < ttl) return { ...cached, stale: false };
       try {
+        if (!force && cooldownUntil > now()) throw new ApiError(429, cooldownUntil);
         return { ...(await subscribe(url, persist, signal)), stale: false };
       } catch (error) {
         if (error.name !== 'AbortError' && cached) return { ...cached, stale: true, error };

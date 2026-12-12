@@ -4,7 +4,7 @@ const MESSAGES = {
   401: 'Invalid or missing CoinGecko API key.',
   403: 'CoinGecko has blocked this request.',
   404: 'Cryptocurrency not found.',
-  429: 'Too many requests. Please wait a minute and try again.',
+  429: 'Too many requests for the free CoinGecko API. Retrying automatically.',
 };
 
 const describeError = (error) => MESSAGES[error?.status] ?? 'Something went wrong while loading data.';
