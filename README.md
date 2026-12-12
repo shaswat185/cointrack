@@ -1,6 +1,7 @@
 # CoinTrack
 
-Live cryptocurrency tracker built with React and Vite, using the CoinGecko API.
+Live cryptocurrency tracker built with React and Vite, using the CoinGecko API,
+with live prices from Binance public market data.
 
 ## Features
 
@@ -38,6 +39,14 @@ hooks, context       data subscriptions, user settings (persisted)
 api/                 queries (endpoints + cache policy) and client
 lib/                 pure functions: formatting, sorting, chart maths, portfolio maths
 ```
+
+`api/marketClient.js` puts CoinGecko and Binance (`api/binance.js`, no key needed) behind one client:
+
+- CoinGecko supplies names, ranks and history and is cached longer; Binance prices refresh every 30s
+- a Binance price is used only if it is within 5% of CoinGecko's, as symbols are not unique
+- if CoinGecko cannot serve a chart, it is drawn from Binance candles at today's exchange rate
+- if Binance is unreachable, the app behaves as it did with CoinGecko alone, and after a failure
+  Binance is left alone for a minute (circuit breaker)
 
 `api/client.js` handles the limits of a free API:
 

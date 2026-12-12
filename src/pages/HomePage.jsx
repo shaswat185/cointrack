@@ -11,7 +11,8 @@ import { useResource } from '../hooks/useResource';
 import { useTitle } from '../hooks/useTitle';
 import { filterCoins } from '../lib/coins';
 
-const REFRESH_MS = 95_000;
+// Binance prices move every poll; the client's cache limits CoinGecko requests.
+const REFRESH_MS = 30_000;
 
 function useSlashToFocus(ref) {
   useEffect(() => {
@@ -129,7 +130,9 @@ export default function HomePage() {
         />
         <div className="updated">
           {market.updatedAt && (
-            <span className="muted">Updated {new Date(market.updatedAt).toLocaleTimeString('en-IN')}</span>
+            <span className="muted">
+              Updated {new Date(market.liveAt ?? market.updatedAt).toLocaleTimeString('en-IN')}
+            </span>
           )}
           <button type="button" className="button" onClick={market.refresh} disabled={market.loading}>
             Refresh

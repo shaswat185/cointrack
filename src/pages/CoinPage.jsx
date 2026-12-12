@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { chartQuery, coinQuery } from '../api/queries';
+import { chartQuery, coinQuery, marketsQuery } from '../api/queries';
 import { Change } from '../components/Change';
 import { Converter } from '../components/Converter';
 import { HoldingForm } from '../components/HoldingForm';
@@ -51,7 +51,12 @@ function Chart({ coinId, name, snapshot }) {
         ))}
       </div>
       {prices ? (
-        <PriceChart key={`${currency}:${days}`} prices={prices} currency={currency} label={name} />
+        <>
+          <PriceChart key={`${currency}:${days}`} prices={prices} currency={currency} label={name} />
+          {chart.data?.source === 'binance' && currency !== 'usd' && (
+            <p className="muted">Binance data, at today’s exchange rate.</p>
+          )}
+        </>
       ) : chart.error ? (
         <ErrorState error={chart.error} onRetry={chart.refresh} />
       ) : (
@@ -82,6 +87,10 @@ function Coin({ coinId }) {
   const { currency } = useSettings();
   const coin = useResource(coinQuery(coinId), { refreshMs: 125_000 });
   const snapshot = useSnapshot(coinId, currency);
+  // Polling the list keeps the live price moving. Only when the coin was already in a
+  // loaded list: a list arriving later would swap the chart under the reader.
+  const [listed] = useState(() => Boolean(snapshot));
+  useResource(listed ? marketsQuery({ currency }) : null, { refreshMs: 30_000 });
   const detail = coin.data;
   const row = snapshot?.coin;
   useTitle(detail?.name ?? row?.name);
@@ -106,7 +115,7 @@ function Coin({ coinId }) {
   const name = detail?.name ?? row.name;
   const symbol = (detail?.symbol ?? row.symbol)?.toUpperCase();
   const image = detail?.image?.large ?? row?.image;
-  const price = amount('current_price');
+  const price = row?.live ? row.current_price : amount('current_price');
   const change = pick(market.price_change_percentage_24h, row?.price_change_percentage_24h_in_currency);
   const money = (field) => formatMoney(amount(field), currency);
   const compact = (field) => formatCompact(amount(field), currency);

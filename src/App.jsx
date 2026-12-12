@@ -63,8 +63,10 @@ export default function App({ client = defaultClient }) {
           <Pages />
           <footer className="footer muted">
             Data provided by{' '}
-            <a href="https://www.coingecko.com" target="_blank" rel="noreferrer noopener">CoinGecko</a>. Not
-            financial advice.
+            <a href="https://www.coingecko.com" target="_blank" rel="noreferrer noopener">CoinGecko</a>. Live
+            prices from{' '}
+            <a href="https://www.binance.com" target="_blank" rel="noreferrer noopener">Binance</a>. Not financial
+            advice.
           </footer>
           <PhoneNav />
         </BrowserRouter>

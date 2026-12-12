@@ -2,6 +2,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { createBinanceSource } from './api/binance';
+import { createClient } from './api/client';
+import { createMarketClient } from './api/marketClient';
 import { fakeClient } from './test/fakeApi';
 
 function open(path = '/', options) {
@@ -310,5 +313,41 @@ describe('vaada (sealed notes)', () => {
     const { user } = open('/coin/bitcoin');
     await user.click(await screen.findByRole('button', { name: /seal it/i }));
     expect(screen.getByText(/write a message/i)).toBeInTheDocument();
+  });
+});
+
+// Bitcoin trades at 5000 INR on the fake CoinGecko, and 1 USD is 100 INR there.
+function openWithBinance(path, options) {
+  window.history.pushState({}, '', path);
+  const api = fakeClient(options);
+  const bodies = { '/ticker/price': [{ symbol: 'BTCUSDT', price: '50.5' }], '/klines': [[1000, 0, 0, 0, '49'], [2000, 0, 0, 0, '50']] };
+  const binance = createClient({
+    baseUrl: 'https://binance.test',
+    fetchFn: async (url) => ({ ok: true, status: 200, headers: new Headers(), json: async () => bodies[new URL(url).pathname] }),
+  });
+  render(<App client={createMarketClient(api.client, createBinanceSource(binance))} />);
+  return { ...api, user: userEvent.setup() };
+}
+
+describe('Binance data', () => {
+  it('shows the live price in the markets list and on the coin page', async () => {
+    const { user } = openWithBinance('/');
+    const link = await screen.findByRole('link', { name: /bitcoin btc/i });
+    expect(link.closest('tr')).toHaveTextContent('₹5,050.00');
+    await user.click(link);
+    expect(await screen.findByRole('heading', { name: /bitcoin btc/i })).toBeInTheDocument();
+    expect(document.querySelector('.price')).toHaveTextContent('₹5,050.00');
+  });
+
+  it('says when a chart is drawn from Binance', async () => {
+    const { user } = openWithBinance('/', { failOn: /market_chart/ });
+    await user.click(await screen.findByRole('link', { name: /bitcoin btc/i }));
+    await user.click(await screen.findByRole('button', { name: '1Y' }));
+    expect(await screen.findByText(/binance data, at today/i)).toBeInTheDocument();
+  });
+
+  it('credits both sources', async () => {
+    openWithBinance('/');
+    expect(screen.getByRole('link', { name: 'Binance' })).toBeInTheDocument();
   });
 });
